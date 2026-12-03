@@ -40,14 +40,14 @@ docker compose up --build
 - App: http://localhost:8501  
 - Oxigraph: http://localhost:7878  
 
-## Google Cloud Run
+## Hosting notes
 
-```bash
-# Deploys to Arthavi GCP project (asia-south1) as Cloud Run service "openontology"
-export GCP_PROJECT=arthavi-492410
-export REGION=asia-south1
-bash deploy.sh
-```
+This MVP is a **Streamlit + Python** app (RDFLib, Oxigraph, pySHACL). It is **not compatible with Vercel** (Vercel does not run long-lived Streamlit servers).
+
+Recommended showcase hosts:
+
+1. **Streamlit Community Cloud** — connect the GitHub repo and set main file to `app.py`
+2. **Docker / Cloud Run** — optional via `bash deploy.sh` (Arthavi project `arthavi-492410`, region `asia-south1`)
 
 ## Namespaces
 
