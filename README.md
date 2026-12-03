@@ -47,7 +47,7 @@ This MVP is a **Streamlit + Python** app (RDFLib, Oxigraph, pySHACL). It is **no
 Recommended showcase hosts:
 
 1. **Streamlit Community Cloud** — connect the GitHub repo and set main file to `app.py`
-2. **Docker / Cloud Run** — optional via `bash deploy.sh` (Arthavi project `arthavi-492410`, region `asia-south1`)
+2. **Cloud Run (Arthavi)** — `bash deploy.sh` uses project `arthavi-492410` / `asia-south1` with **scale-to-zero**, **max 1 instance**, **1Gi** (low idle cost for short demos). Delete the service after the showcase.
 
 ## Namespaces
 
