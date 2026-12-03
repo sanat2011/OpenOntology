@@ -1,0 +1,156 @@
+@prefix oo: <http://openontology.local/ontology/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+oo: a owl:Ontology ;
+    rdfs:label "OpenOntology Automotive Battery EOL" ;
+    rdfs:comment "Learning ontology for Automotive Battery End-of-Life workflows." .
+
+oo:assignedTo a owl:ObjectProperty ;
+    rdfs:label "assignedTo" ;
+    rdfs:comment "EOL case is assigned to a recycler." ;
+    rdfs:domain oo:EOLCase ;
+    rdfs:range oo:Recycler .
+
+oo:batteryId a owl:DatatypeProperty ;
+    rdfs:label "batteryId" ;
+    oo:mandatory true ;
+    rdfs:comment "Unique battery identifier." ;
+    rdfs:domain oo:Battery ;
+    rdfs:range xsd:string .
+
+oo:batteryStatus a owl:DatatypeProperty ;
+    rdfs:label "batteryStatus" ;
+    oo:mandatory false ;
+    rdfs:comment "Status such as Active or EOL." ;
+    rdfs:domain oo:Battery ;
+    rdfs:range xsd:string .
+
+oo:caseId a owl:DatatypeProperty ;
+    rdfs:label "caseId" ;
+    oo:mandatory true ;
+    rdfs:comment "Unique end-of-life case identifier." ;
+    rdfs:domain oo:EOLCase ;
+    rdfs:range xsd:string .
+
+oo:caseStatus a owl:DatatypeProperty ;
+    rdfs:label "caseStatus" ;
+    oo:mandatory false ;
+    rdfs:comment "Status of the EOL case." ;
+    rdfs:domain oo:EOLCase ;
+    rdfs:range xsd:string .
+
+oo:certificateNumber a owl:DatatypeProperty ;
+    rdfs:label "certificateNumber" ;
+    oo:mandatory true ;
+    rdfs:comment "Unique certificate number." ;
+    rdfs:domain oo:Certificate ;
+    rdfs:range xsd:string .
+
+oo:collectedBy a owl:ObjectProperty ;
+    rdfs:label "collectedBy" ;
+    rdfs:comment "Collection performed by transporter." ;
+    rdfs:domain oo:Collection ;
+    rdfs:range oo:TransportProvider .
+
+oo:collectionDate a owl:DatatypeProperty ;
+    rdfs:label "collectionDate" ;
+    oo:mandatory false ;
+    rdfs:comment "Date the battery was collected." ;
+    rdfs:domain oo:Collection ;
+    rdfs:range xsd:date .
+
+oo:generatesCertificate a owl:ObjectProperty ;
+    rdfs:label "generatesCertificate" ;
+    rdfs:comment "EOL case produces a certificate." ;
+    rdfs:domain oo:EOLCase ;
+    rdfs:range oo:Certificate .
+
+oo:hasBattery a owl:ObjectProperty ;
+    rdfs:label "hasBattery" ;
+    rdfs:comment "Vehicle contains this battery." ;
+    rdfs:domain oo:Vehicle ;
+    rdfs:range oo:Battery .
+
+oo:hasEOLCase a owl:ObjectProperty ;
+    rdfs:label "hasEOLCase" ;
+    rdfs:comment "Battery has an open or closed EOL case." ;
+    rdfs:domain oo:Battery ;
+    rdfs:range oo:EOLCase .
+
+oo:mandatory a owl:AnnotationProperty ;
+    rdfs:label "mandatory" .
+
+oo:recyclerName a owl:DatatypeProperty ;
+    rdfs:label "recyclerName" ;
+    oo:mandatory false ;
+    rdfs:comment "Display name of the recycler." ;
+    rdfs:domain oo:Recycler ;
+    rdfs:range xsd:string .
+
+oo:registeredWith a owl:ObjectProperty ;
+    rdfs:label "registeredWith" ;
+    rdfs:comment "Vehicle is registered with a retailer." ;
+    rdfs:domain oo:Vehicle ;
+    rdfs:range oo:Retailer .
+
+oo:retailerName a owl:DatatypeProperty ;
+    rdfs:label "retailerName" ;
+    oo:mandatory false ;
+    rdfs:comment "Display name of the retailer." ;
+    rdfs:domain oo:Retailer ;
+    rdfs:range xsd:string .
+
+oo:transportedBy a owl:ObjectProperty ;
+    rdfs:label "transportedBy" ;
+    rdfs:comment "EOL case transported by provider." ;
+    rdfs:domain oo:EOLCase ;
+    rdfs:range oo:TransportProvider .
+
+oo:vehicleModel a owl:DatatypeProperty ;
+    rdfs:label "vehicleModel" ;
+    oo:mandatory false ;
+    rdfs:comment "Model name of the vehicle." ;
+    rdfs:domain oo:Vehicle ;
+    rdfs:range xsd:string .
+
+oo:vin a owl:DatatypeProperty ;
+    rdfs:label "vin" ;
+    oo:mandatory true ;
+    rdfs:comment "Vehicle Identification Number." ;
+    rdfs:domain oo:Vehicle ;
+    rdfs:range xsd:string .
+
+oo:Certificate a owl:Class ;
+    rdfs:label "Certificate" ;
+    rdfs:comment "Proof that an EOL battery was handled correctly." .
+
+oo:Collection a owl:Class ;
+    rdfs:label "Collection" ;
+    rdfs:comment "A physical collection event for a battery." .
+
+oo:Recycler a owl:Class ;
+    rdfs:label "Recycler" ;
+    rdfs:comment "Organisation that receives and recycles end-of-life batteries." .
+
+oo:Retailer a owl:Class ;
+    rdfs:label "Retailer" ;
+    rdfs:comment "Dealer or shop where the vehicle/battery was sold or registered." .
+
+oo:TransportProvider a owl:Class ;
+    rdfs:label "TransportProvider" ;
+    rdfs:comment "Company that moves batteries between sites." .
+
+oo:Battery a owl:Class ;
+    rdfs:label "Battery" ;
+    rdfs:comment "A traction or auxiliary battery fitted in a vehicle." .
+
+oo:Vehicle a owl:Class ;
+    rdfs:label "Vehicle" ;
+    rdfs:comment "A car or other vehicle that contains a battery." .
+
+oo:EOLCase a owl:Class ;
+    rdfs:label "EOLCase" ;
+    rdfs:comment "An end-of-life case opened when a battery needs collection." .
+

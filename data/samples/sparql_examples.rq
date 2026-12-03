@@ -1,0 +1,45 @@
+# OpenOntology — beginner SPARQL examples (Milestone 5)
+# Prefixes used by the app UI are also defined here for copy/paste learning.
+
+PREFIX oo: <http://openontology.local/ontology/>
+PREFIX res: <http://openontology.local/resource/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+# --- Find all vehicles ---
+# SELECT ?vehicle ?vin ?model WHERE {
+#   ?vehicle rdf:type oo:Vehicle .
+#   OPTIONAL { ?vehicle oo:vin ?vin . }
+#   OPTIONAL { ?vehicle oo:vehicleModel ?model . }
+# }
+
+# --- Find batteries associated with a vehicle ---
+# SELECT ?vehicle ?vin ?battery ?batteryId WHERE {
+#   ?vehicle rdf:type oo:Vehicle .
+#   ?vehicle oo:vin ?vin .
+#   ?vehicle oo:hasBattery ?battery .
+#   OPTIONAL { ?battery oo:batteryId ?batteryId . }
+# }
+
+# --- Find all EOL cases ---
+# SELECT ?case ?caseId ?status WHERE {
+#   ?case rdf:type oo:EOLCase .
+#   OPTIONAL { ?case oo:caseId ?caseId . }
+#   OPTIONAL { ?case oo:caseStatus ?status . }
+# }
+
+# --- Find recyclers assigned to EOL cases ---
+# SELECT ?case ?caseId ?recycler ?recyclerName WHERE {
+#   ?case rdf:type oo:EOLCase .
+#   OPTIONAL { ?case oo:caseId ?caseId . }
+#   ?case oo:assignedTo ?recycler .
+#   OPTIONAL { ?recycler oo:recyclerName ?recyclerName . }
+# }
+
+# --- Find certificates associated with EOL cases ---
+# SELECT ?case ?caseId ?certificate ?certNo WHERE {
+#   ?case rdf:type oo:EOLCase .
+#   OPTIONAL { ?case oo:caseId ?caseId . }
+#   ?case oo:generatesCertificate ?certificate .
+#   OPTIONAL { ?certificate oo:certificateNumber ?certNo . }
+# }

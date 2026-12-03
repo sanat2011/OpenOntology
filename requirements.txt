@@ -1,0 +1,15 @@
+# OpenOntology — pinned dependencies (Milestone 1)
+# Licences summarised in LICENSES.md
+
+streamlit==1.41.1
+rdflib==7.1.1
+pyvis==0.3.2
+pandas==2.2.3
+networkx==3.4.2
+# Used from Milestone 4+
+pyoxigraph==0.4.4
+pyshacl==0.29.0
+# Used from Milestone 2+
+openpyxl==3.1.5
+# HTTP client for Ollama (Milestone 7) and Oxigraph REST
+requests==2.32.3

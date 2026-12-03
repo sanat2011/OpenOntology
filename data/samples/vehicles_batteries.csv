@@ -1,0 +1,9 @@
+VIN,Vehicle_Model,Retailer_Name,Battery_Number,Battery_Status,Case_ID,Case_Status,Recycler_Name,Transport_Company,Collection_Date,Certificate_Number
+WBA8E9G50JNU12345,BMW iX3,Midlands EV Centre,BAT-UK-1001,EOL,EOL-2024-001,Open,GreenCell Recycling,EcoHaul Logistics,2024-11-02,CERT-88421
+VF1RJA00X67123456,Renault Zoe,City Charge Motors,BAT-UK-1002,Active,,,,,
+WF0AXXWPMAG123456,Ford Mustang Mach-E,Riverbank Autohaus,BAT-UK-1003,EOL,EOL-2024-002,InTransit,BatteryLoop Ltd,Swift Battery Movers,2024-11-18,
+SALZA2BN5LH123456,Land Rover Range Rover,Highland Prestige Cars,BAT-UK-1004,ApproachingEOL,EOL-2024-003,Open,GreenCell Recycling,,
+WDC0G4JB5KF123456,Mercedes EQC,Metro Star Dealership,BAT-UK-1005,EOL,EOL-2024-004,Closed,Circular Power UK,EcoHaul Logistics,2024-10-05,CERT-88455
+YV1XZ81F5J1234567,Volvo XC40 Recharge,Nordic Drive Gallery,BAT-UK-1006,Active,,,,,
+JTDKN3DU5A1234567,Toyota bZ4X,Sunrise Mobility Hub,BAT-UK-1007,EOL,EOL-2024-005,Collected,BatteryLoop Ltd,Swift Battery Movers,2024-12-01,
+WVWZZZ1KZAW123456,VW ID.4,Coastline EV Partners,BAT-UK-1008,ApproachingEOL,EOL-2024-006,Open,Circular Power UK,,

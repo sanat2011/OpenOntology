@@ -1,0 +1,45 @@
+@prefix oo: <http://openontology.local/ontology/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+#################################################################
+# OpenOntology SHACL shapes — Automotive Battery EOL (Milestone 6)
+# These rules check instance data quality against the ontology.
+#################################################################
+
+oo:VehicleShape a sh:NodeShape ;
+    sh:targetClass oo:Vehicle ;
+    sh:property [
+        sh:path oo:vin ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Every Vehicle must have a VIN." ;
+    ] .
+
+oo:BatteryShape a sh:NodeShape ;
+    sh:targetClass oo:Battery ;
+    sh:property [
+        sh:path oo:batteryId ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Every Battery must have a battery ID." ;
+    ] .
+
+oo:EOLCaseShape a sh:NodeShape ;
+    sh:targetClass oo:EOLCase ;
+    sh:property [
+        sh:path oo:caseId ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Every EOL Case must have a case ID." ;
+    ] .
+
+oo:CertificateShape a sh:NodeShape ;
+    sh:targetClass oo:Certificate ;
+    sh:property [
+        sh:path oo:certificateNumber ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Every Certificate must have a certificate number." ;
+    ] .

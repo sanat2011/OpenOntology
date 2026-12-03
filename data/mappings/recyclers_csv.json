@@ -1,0 +1,18 @@
+{
+  "id": "recyclers_csv",
+  "name": "Recyclers CSV",
+  "source_name": "recyclers.csv",
+  "source_path": "data/samples/recyclers.csv",
+  "created_at": "2026-12-03T14:00:08.822751+00:00",
+  "updated_at": "2026-12-03T14:00:08.824046+00:00",
+  "field_mappings": [
+    {
+      "source_field": "Recycler_Name",
+      "ontology_class": "Recycler",
+      "ontology_property": "recyclerName",
+      "property_kind": "datatype",
+      "is_identifier": true
+    }
+  ],
+  "relationship_mappings": []
+}

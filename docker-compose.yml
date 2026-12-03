@@ -1,0 +1,25 @@
+# OpenOntology local stack (app + optional Oxigraph HTTP)
+
+services:
+  openontology:
+    build: .
+    ports:
+      - "8501:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PORT=8080
+      - OXIGRAPH_URL=http://oxigraph:7878
+    depends_on:
+      - oxigraph
+
+  oxigraph:
+    image: oxigraph/oxigraph:0.4.4
+    ports:
+      - "7878:7878"
+    volumes:
+      - oxigraph_data:/data
+    command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
+
+volumes:
+  oxigraph_data:

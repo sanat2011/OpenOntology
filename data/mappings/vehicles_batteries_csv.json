@@ -1,0 +1,107 @@
+{
+  "id": "vehicles_batteries_csv",
+  "name": "Vehicles Batteries CSV",
+  "source_name": "vehicles_batteries.csv",
+  "source_path": "data/samples/vehicles_batteries.csv",
+  "created_at": "2026-12-03T14:00:08.822625+00:00",
+  "updated_at": "2026-12-03T14:00:08.822834+00:00",
+  "field_mappings": [
+    {
+      "source_field": "Battery_Number",
+      "ontology_class": "Battery",
+      "ontology_property": "batteryId",
+      "property_kind": "datatype",
+      "is_identifier": true
+    },
+    {
+      "source_field": "Battery_Status",
+      "ontology_class": "Battery",
+      "ontology_property": "batteryStatus",
+      "property_kind": "datatype",
+      "is_identifier": false
+    },
+    {
+      "source_field": "Case_ID",
+      "ontology_class": "EOLCase",
+      "ontology_property": "caseId",
+      "property_kind": "datatype",
+      "is_identifier": true
+    },
+    {
+      "source_field": "Case_Status",
+      "ontology_class": "EOLCase",
+      "ontology_property": "caseStatus",
+      "property_kind": "datatype",
+      "is_identifier": false
+    },
+    {
+      "source_field": "Certificate_Number",
+      "ontology_class": "Certificate",
+      "ontology_property": "certificateNumber",
+      "property_kind": "datatype",
+      "is_identifier": true
+    },
+    {
+      "source_field": "Collection_Date",
+      "ontology_class": "Collection",
+      "ontology_property": "collectionDate",
+      "property_kind": "datatype",
+      "is_identifier": true
+    },
+    {
+      "source_field": "Recycler_Name",
+      "ontology_class": "Recycler",
+      "ontology_property": "recyclerName",
+      "property_kind": "datatype",
+      "is_identifier": true
+    },
+    {
+      "source_field": "Retailer_Name",
+      "ontology_class": "Retailer",
+      "ontology_property": "retailerName",
+      "property_kind": "datatype",
+      "is_identifier": true
+    },
+    {
+      "source_field": "Vehicle_Model",
+      "ontology_class": "Vehicle",
+      "ontology_property": "vehicleModel",
+      "property_kind": "datatype",
+      "is_identifier": false
+    },
+    {
+      "source_field": "VIN",
+      "ontology_class": "Vehicle",
+      "ontology_property": "vin",
+      "property_kind": "datatype",
+      "is_identifier": true
+    }
+  ],
+  "relationship_mappings": [
+    {
+      "object_property": "hasBattery",
+      "subject_class": "Vehicle",
+      "object_class": "Battery"
+    },
+    {
+      "object_property": "registeredWith",
+      "subject_class": "Vehicle",
+      "object_class": "Retailer"
+    },
+    {
+      "object_property": "hasEOLCase",
+      "subject_class": "Battery",
+      "object_class": "EOLCase"
+    },
+    {
+      "object_property": "assignedTo",
+      "subject_class": "EOLCase",
+      "object_class": "Recycler"
+    },
+    {
+      "object_property": "generatesCertificate",
+      "subject_class": "EOLCase",
+      "object_class": "Certificate"
+    }
+  ]
+}

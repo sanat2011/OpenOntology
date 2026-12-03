@@ -1,0 +1,74 @@
+[
+  {
+    "case_id": "EOL-2024-001",
+    "vin": "WBA8E9G50JNU12345",
+    "battery_number": "BAT-UK-1001",
+    "case_status": "Open",
+    "recycler_name": "GreenCell Recycling",
+    "transport_company": "EcoHaul Logistics",
+    "collection_date": "2024-11-02",
+    "certificate_number": "CERT-88421",
+    "retailer_name": "Midlands EV Centre",
+    "vehicle_model": "BMW iX3"
+  },
+  {
+    "case_id": "EOL-2024-002",
+    "vin": "WF0AXXWPMAG123456",
+    "battery_number": "BAT-UK-1003",
+    "case_status": "InTransit",
+    "recycler_name": "BatteryLoop Ltd",
+    "transport_company": "Swift Battery Movers",
+    "collection_date": "2024-11-18",
+    "certificate_number": "",
+    "retailer_name": "Riverbank Autohaus",
+    "vehicle_model": "Ford Mustang Mach-E"
+  },
+  {
+    "case_id": "EOL-2024-003",
+    "vin": "SALZA2BN5LH123456",
+    "battery_number": "BAT-UK-1004",
+    "case_status": "Open",
+    "recycler_name": "GreenCell Recycling",
+    "transport_company": "",
+    "collection_date": "",
+    "certificate_number": "",
+    "retailer_name": "Highland Prestige Cars",
+    "vehicle_model": "Land Rover Range Rover"
+  },
+  {
+    "case_id": "EOL-2024-004",
+    "vin": "WDC0G4JB5KF123456",
+    "battery_number": "BAT-UK-1005",
+    "case_status": "Closed",
+    "recycler_name": "Circular Power UK",
+    "transport_company": "EcoHaul Logistics",
+    "collection_date": "2024-10-05",
+    "certificate_number": "CERT-88455",
+    "retailer_name": "Metro Star Dealership",
+    "vehicle_model": "Mercedes EQC"
+  },
+  {
+    "case_id": "EOL-2024-005",
+    "vin": "JTDKN3DU5A1234567",
+    "battery_number": "BAT-UK-1007",
+    "case_status": "Collected",
+    "recycler_name": "BatteryLoop Ltd",
+    "transport_company": "Swift Battery Movers",
+    "collection_date": "2024-12-01",
+    "certificate_number": "",
+    "retailer_name": "Sunrise Mobility Hub",
+    "vehicle_model": "Toyota bZ4X"
+  },
+  {
+    "case_id": "EOL-2024-006",
+    "vin": "WVWZZZ1KZAW123456",
+    "battery_number": "BAT-UK-1008",
+    "case_status": "Open",
+    "recycler_name": "Circular Power UK",
+    "transport_company": "",
+    "collection_date": "",
+    "certificate_number": "",
+    "retailer_name": "Coastline EV Partners",
+    "vehicle_model": "VW ID.4"
+  }
+]
