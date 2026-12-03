@@ -2,8 +2,8 @@
 # Deploy OpenOntology MVP to Google Cloud Run.
 set -euo pipefail
 
-PROJECT_ID="${GCP_PROJECT:-openontology-mvp}"
-REGION="${REGION:-europe-west2}"
+PROJECT_ID="${GCP_PROJECT:-arthavi-492410}"
+REGION="${REGION:-asia-south1}"
 SERVICE="${SERVICE:-openontology}"
 IMAGE="gcr.io/${PROJECT_ID}/${SERVICE}:latest"
 

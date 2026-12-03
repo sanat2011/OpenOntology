@@ -43,9 +43,9 @@ docker compose up --build
 ## Google Cloud Run
 
 ```bash
-# Requires gcloud auth as dashsanat2024@gmail.com
-export GCP_PROJECT=openontology-mvp   # or your project id
-export REGION=europe-west2
+# Deploys to Arthavi GCP project (asia-south1) as Cloud Run service "openontology"
+export GCP_PROJECT=arthavi-492410
+export REGION=asia-south1
 bash deploy.sh
 ```
 
