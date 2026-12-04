@@ -15,7 +15,12 @@ data/graphs/last_validation.json
 data/graphs/oxigraph_store/
 data/uploads/*
 !data/uploads/.gitkeep
+data/discovery/*
+!data/discovery/.gitkeep
+data/discovery_uploads/*
+!data/discovery_uploads/.gitkeep
 !data/graphs/.gitkeep
 !data/ontology/
 !data/samples/
 !data/shacl/
+!data/templates/

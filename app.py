@@ -14,6 +14,8 @@ from pyvis.network import Network
 
 import ai_assistant as ai
 import data_sources as ds
+import discovery as disc
+import discovery_docs as ddocs
 import governance as gov
 import graph_builder as gb
 import graph_engine as ge
@@ -59,6 +61,18 @@ def persist():
 def reload_ontology():
     """Force a fresh load from disk (used after seed / import)."""
     st.session_state.ontology = ge.load_ontology()
+
+
+def oxigraph_ready() -> bool | None:
+    """
+    True if Oxigraph has instance data, False if empty.
+    Returns None when the store cannot be opened (e.g. locked); error already shown.
+    """
+    try:
+        return bool(gb.ensure_store_has_data())
+    except RuntimeError as err:
+        st.error(str(err))
+        return None
 
 
 def render_class_graph(graph) -> str | None:
@@ -111,6 +125,8 @@ def page_dashboard():
     store_triples = 0
     try:
         store_triples = gb.count_store_triples()
+    except RuntimeError as err:
+        st.warning(str(err))
     except Exception:  # noqa: BLE001
         store_triples = 0
 
@@ -120,6 +136,7 @@ def page_dashboard():
     c3.metric("Datatype Properties", stats["datatype_properties"])
     c4.metric("Data Sources", len(sources))
 
+    discovery_projects = disc.list_projects()
     c5, c6, c7, c8 = st.columns(4)
     c5.metric("Saved Mappings", len(mapping_rows))
     c6.metric(
@@ -130,12 +147,13 @@ def page_dashboard():
         "SHACL failures",
         (last_val or {}).get("failure_count", (last_run or {}).get("validation_failures", 0)),
     )
-    c8.metric(
-        "Latest generation",
-        (last_run or {}).get("status", "Not run"),
-    )
+    c8.metric("Discovery projects", len(discovery_projects))
 
     st.metric("Triples in Oxigraph store", store_triples)
+    st.metric(
+        "Latest graph generation",
+        (last_run or {}).get("status", "Not run"),
+    )
 
     st.subheader("Workspace")
     st.write(
@@ -980,7 +998,10 @@ def page_graph_explorer():
         "Search by VIN, Battery ID or Case ID, then inspect attributes and links."
     )
 
-    if not gb.ensure_store_has_data():
+    ready = oxigraph_ready()
+    if ready is None:
+        return
+    if not ready:
         st.warning(
             "No instance graph found. Open **Graph Builder**, generate a knowledge graph, "
             "then return here."
@@ -1082,7 +1103,10 @@ def page_sparql_query():
         "Start from an example, then edit the query."
     )
 
-    if not gb.ensure_store_has_data():
+    ready = oxigraph_ready()
+    if ready is None:
+        return
+    if not ready:
         st.warning(
             "No instance graph found. Generate one in **Graph Builder** first."
         )
@@ -1218,7 +1242,10 @@ def page_data_governance():
             "Each instance carries `dcterms:source`, `dcterms:created`, "
             "and `prov:wasGeneratedBy` from Graph Builder."
         )
-        if not gb.ensure_store_has_data():
+        ready = oxigraph_ready()
+        if ready is None:
+            pass
+        elif not ready:
             st.warning("No instance graph in Oxigraph yet.")
         else:
             prov_rows = gov.list_provenance()
@@ -1249,7 +1276,10 @@ def page_ai_assistant():
             + (f" ({ollama.get('error')})" if ollama.get("error") else "")
         )
 
-    if not gb.ensure_store_has_data():
+    ready = oxigraph_ready()
+    if ready is None:
+        return
+    if not ready:
         st.error("No Knowledge Graph loaded. Generate one in **Graph Builder** first.")
         return
 
@@ -1317,6 +1347,917 @@ def page_ai_assistant():
 
 
 # ---------------------------------------------------------------------------
+# AI Business Discovery
+# ---------------------------------------------------------------------------
+
+
+def _discovery_status_badge(status: str) -> str:
+    colours = {
+        disc.STATUS_SUGGESTED: "🟠 Suggested",
+        disc.STATUS_CONFIRMED: "🟢 Confirmed",
+        disc.STATUS_REJECTED: "🔴 Rejected",
+        disc.STATUS_OPEN: "🔵 Open question",
+        "answered": "🟢 Answered",
+        "skipped": "⚪ Skipped",
+    }
+    return colours.get(status or "", status or "—")
+
+
+def _persist_discovery(project: dict) -> None:
+    disc.save_project(project)
+    st.session_state.discovery_project = project
+
+
+def _load_discovery_into_session(project_id: str) -> None:
+    st.session_state.discovery_project = disc.load_project(project_id)
+    st.session_state.discovery_project_id = project_id
+
+
+def _render_item_actions(project: dict, kind: str, item: dict, key_prefix: str) -> None:
+    """Accept / Edit / Reject controls for one suggested concept."""
+    c1, c2, c3 = st.columns(3)
+    item_id = item.get("id") or ""
+    with c1:
+        if st.button("Accept", key=f"{key_prefix}_acc_{item_id}", disabled=not item_id):
+            _persist_discovery(disc.set_item_status(project, kind, item_id, disc.STATUS_CONFIRMED))
+            st.rerun()
+    with c2:
+        if st.button("Reject", key=f"{key_prefix}_rej_{item_id}", disabled=not item_id):
+            _persist_discovery(disc.set_item_status(project, kind, item_id, disc.STATUS_REJECTED))
+            st.rerun()
+    with c3:
+        with st.popover("Edit"):
+            new_name = st.text_input("Name", value=item.get("name") or "", key=f"{key_prefix}_n_{item_id}")
+            new_def = st.text_area(
+                "Definition",
+                value=item.get("definition") or "",
+                key=f"{key_prefix}_d_{item_id}",
+            )
+            updates = {"name": new_name, "definition": new_def}
+            if kind == "entity":
+                updates["domain"] = st.text_input(
+                    "Domain",
+                    value=item.get("domain") or "",
+                    key=f"{key_prefix}_dom_{item_id}",
+                )
+            if kind == "relationship":
+                updates["cardinality"] = st.text_input(
+                    "Cardinality",
+                    value=item.get("cardinality") or "",
+                    key=f"{key_prefix}_card_{item_id}",
+                )
+            if st.button("Save edit", key=f"{key_prefix}_save_{item_id}"):
+                _persist_discovery(disc.edit_item(project, kind, item_id, updates))
+                st.rerun()
+
+
+def _field_help(key: str, *, widget_key: str | None = None) -> None:
+    """Contextual help without nested expanders (checkbox + caption)."""
+    help_row = ddocs.FIELD_HELP.get(key) or {}
+    label = help_row.get("title") or "What should I enter?"
+    show = st.checkbox(
+        label,
+        value=False,
+        key=widget_key or f"help_{key}",
+    )
+    if show:
+        st.caption(help_row.get("body") or "")
+        if help_row.get("example"):
+            st.caption(f"Example: {help_row['example']}")
+
+
+def _render_template_downloads(*, key_prefix: str = "tmpl") -> None:
+    st.markdown("#### Sample templates")
+    st.caption(
+        "The template is guidance only — it is **not** a mandatory input format. "
+        "You can upload ordinary business documents instead."
+    )
+    templates = ddocs.list_templates()
+    if not templates:
+        st.warning("No templates found under data/templates/.")
+        return
+    for tmpl in templates:
+        path = Path(tmpl["path"])
+        label = tmpl["label"]
+        st.download_button(
+            label,
+            data=path.read_bytes(),
+            file_name=path.name,
+            mime=(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                if path.suffix.lower() == ".docx"
+                else "text/markdown"
+            ),
+            key=f"{key_prefix}_{path.name}",
+        )
+    example_md = next(
+        (t for t in templates if t["name"].endswith(".md") and t["kind"] == "example"),
+        None,
+    )
+    if example_md:
+        # Checkbox (not expander) so this works inside outer expanders / tabs safely
+        if st.checkbox(
+            "Preview completed Automotive Vehicle Inventory example",
+            value=False,
+            key=f"{key_prefix}_preview_example",
+        ):
+            st.markdown(Path(example_md["path"]).read_text(encoding="utf-8"))
+
+
+def _render_upload_guidance() -> None:
+    st.markdown("### What documents can I upload?")
+    for item in ddocs.UPLOAD_GUIDANCE["what_to_upload"]:
+        st.markdown(f"- {item}")
+    st.markdown("### What makes a good input?")
+    st.write("Useful documents describe:")
+    for item in ddocs.UPLOAD_GUIDANCE["what_makes_good_input"]:
+        st.markdown(f"- {item}")
+    st.info(ddocs.UPLOAD_GUIDANCE["incomplete_ok"])
+
+
+def _attach_uploaded_files(project: dict, uploads) -> dict:
+    for up in uploads or []:
+        path = ddocs.save_discovery_upload(up.name, up.getvalue())
+        text = ddocs.extract_text(path)
+        project = disc.attach_document(
+            project, path=path, original_name=up.name, extracted_text=text
+        )
+    return project
+
+
+def _render_create_project_wizard() -> None:
+    st.markdown("### Create New Project")
+    st.write(
+        "You do not need ontology terminology. Choose how you want to start — "
+        "you can add documents or refine the problem later."
+    )
+    mode = st.radio(
+        "Starting option",
+        options=["documents", "problem"],
+        format_func=lambda m: (
+            "Option A — I have business documents"
+            if m == "documents"
+            else "Option B — I only have a business problem"
+        ),
+        horizontal=False,
+        key="disc_start_mode",
+    )
+    if mode == "documents":
+        st.write(
+            "I already have business requirements, process documents, data dictionaries, "
+            "business definitions or other supporting information."
+        )
+        _render_template_downloads(key_prefix="doc_tmpl")
+        _render_upload_guidance()
+        st.markdown("#### Upload checklist (does not block you)")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"step": "Document uploaded", "status": "Pending"},
+                    {"step": "Content extracted", "status": "Pending"},
+                    {"step": "Business problem identified", "status": "Pending"},
+                    {"step": "Key concepts identified", "status": "After analysis"},
+                    {"step": "Missing information identified", "status": "After analysis"},
+                    {"step": "User review pending", "status": "Yes"},
+                ]
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
+        name = st.text_input(
+            "Project name",
+            value="Vehicle Inventory Optimisation",
+            key="doc_name",
+        )
+        _field_help("project_name", widget_key="doc_help_name")
+        area = st.selectbox(
+            "Business area",
+            options=ddocs.BUSINESS_AREA_OPTIONS,
+            index=0,
+            key="doc_area",
+        )
+        if area.startswith("Other"):
+            area = st.text_input("Business area (custom)", key="doc_area_custom")
+        _field_help("business_area", widget_key="doc_help_area")
+        problem = st.text_area(
+            "Business problem (optional now — can come from documents)",
+            height=100,
+            key="doc_problem",
+            placeholder="If the documents already state the problem, you can leave a short summary here.",
+        )
+        _field_help("business_problem", widget_key="doc_help_problem")
+        outcome = st.text_input("What would you like to achieve? (optional)", key="doc_outcome")
+        _field_help("expected_outcome", widget_key="doc_help_outcome")
+        context = st.text_area("Additional information (optional)", height=80, key="doc_context")
+        _field_help("additional_context", widget_key="doc_help_context")
+        uploads = st.file_uploader(
+            "Upload business documents (multiple allowed)",
+            type=["csv", "json", "xlsx", "xls", "txt", "md", "docx"],
+            accept_multiple_files=True,
+            key="doc_uploads",
+        )
+        st.caption("Supported: CSV, JSON, Excel, text, Markdown, Word (.docx). Template not required.")
+        if st.button("Create project from documents", type="primary"):
+            if not uploads and not problem.strip():
+                st.error("Upload at least one document or enter a short business problem.")
+            else:
+                project = disc.empty_project(
+                    name,
+                    problem or "Business problem to be refined from uploaded documents.",
+                    business_domain=area or "",
+                    expected_outcome=outcome or "",
+                    additional_context=context or "",
+                    start_mode="documents",
+                )
+                project = _attach_uploaded_files(project, uploads)
+                disc.save_project(project)
+                st.session_state.discovery_project = project
+                st.session_state.discovery_project_id = project["id"]
+                st.success(f"Created `{project['id']}`. Next: run AI analysis.")
+                st.rerun()
+    else:
+        st.write(
+            "I am starting a new project. I know the business problem, but I have not yet "
+            "defined the business processes, entities or relationships."
+        )
+        _render_template_downloads(key_prefix="prob_tmpl")
+        name = st.text_input("Project name", value="Vehicle Inventory Optimisation", key="prob_name")
+        _field_help("project_name", widget_key="prob_help_name")
+        area_sel = st.selectbox(
+            "Business area",
+            options=ddocs.BUSINESS_AREA_OPTIONS,
+            index=0,
+            key="prob_area",
+        )
+        area = (
+            st.text_input("Business area (custom)", key="prob_area_custom")
+            if area_sel.startswith("Other")
+            else area_sel
+        )
+        _field_help("business_area", widget_key="prob_help_area")
+        problem = st.text_area(
+            "Describe the business problem",
+            height=140,
+            key="prob_problem",
+            placeholder=ddocs.FIELD_HELP["business_problem"]["example"],
+        )
+        _field_help("business_problem", widget_key="prob_help_problem")
+        outcome = st.text_input(
+            "What would you like to achieve?",
+            value="Reduce delivery delays, improve stock allocation and avoid excess inventory.",
+            key="prob_outcome",
+        )
+        _field_help("expected_outcome", widget_key="prob_help_outcome")
+        context = st.text_area("Additional information (optional)", height=80, key="prob_context")
+        _field_help("additional_context", widget_key="prob_help_context")
+        st.markdown("#### Supporting documents (optional)")
+        st.caption("You can add these later. You do not need entities, attributes or rules yet.")
+        uploads = st.file_uploader(
+            "Optional supporting files",
+            type=["csv", "json", "xlsx", "xls", "txt", "md", "docx"],
+            accept_multiple_files=True,
+            key="prob_uploads",
+        )
+        if st.button(
+            "Analyse My Business Problem",
+            type="primary",
+            disabled=not problem.strip(),
+        ):
+            project = disc.empty_project(
+                name,
+                problem,
+                business_domain=area or "",
+                expected_outcome=outcome or "",
+                additional_context=context or "",
+                start_mode="problem",
+            )
+            project = _attach_uploaded_files(project, uploads)
+            with st.spinner("Assessing your input and drafting suggestions…"):
+                analysis = disc.analyse_project(project, use_ollama=True)
+                project = disc.apply_analysis(project, analysis)
+            disc.save_project(project)
+            st.session_state.discovery_project = project
+            st.session_state.discovery_project_id = project["id"]
+            st.success("Project created and analysed. Review AI suggestions next.")
+            st.rerun()
+
+
+def page_ai_business_discovery():
+    """Guided BA discovery: problem → gaps → conversation → review → OWL."""
+    st.title("AI Business Discovery")
+    st.caption(
+        "Create an ontology-ready business model without RDF/OWL expertise. "
+        f"**{disc.AI_DISCLAIMER}**"
+    )
+
+    if "discovery_project" not in st.session_state:
+        st.session_state.discovery_project = None
+
+    # Resume controls in an expander; create wizard stays outside to avoid nested expanders
+    existing = disc.list_projects()
+    with st.expander("Resume a saved draft", expanded=False):
+        if existing:
+            st.dataframe(pd.DataFrame(existing), use_container_width=True, hide_index=True)
+            ids = [p["id"] for p in existing]
+            pick = st.selectbox("Resume project", options=[""] + ids, format_func=lambda x: x or "—")
+            c1, c2 = st.columns(2)
+            with c1:
+                if pick and st.button("Load selected project"):
+                    _load_discovery_into_session(pick)
+                    st.rerun()
+            with c2:
+                if st.session_state.discovery_project and st.button("Close current project"):
+                    st.session_state.discovery_project = None
+                    st.rerun()
+        else:
+            st.caption("No saved discovery projects yet.")
+
+    project = st.session_state.discovery_project
+    if not project:
+        _render_create_project_wizard()
+        st.info("Create or resume a project to continue guided discovery.")
+        return
+
+    if st.button("Save draft now"):
+        disc.save_project(project)
+        st.success("Draft saved. You can resume later from the project list.")
+
+    analysed = bool(project.get("analysis_meta", {}).get("analysed_at"))
+    stages = [
+        "1 Input",
+        "2 Analyse",
+        "3 Gaps",
+        "4 Discover",
+        "5 Domains",
+        "6 Review",
+        "7 JSON",
+        "8 Generate",
+        "9 Validate",
+        "10 Versions",
+    ]
+    st.markdown(
+        " → ".join(
+            f"**{s}**" if (i == 0 or (i >= 1 and analysed)) else s for i, s in enumerate(stages)
+        )
+    )
+
+    meta = project.get("analysis_meta") or {}
+    o1, o2, o3, o4 = st.columns(4)
+    o1.metric("Lifecycle", project.get("lifecycle_status", disc.LIFE_DRAFT))
+    o2.metric("Version", project.get("version", 1))
+    outstanding = disc.review_summary(project)["outstanding"]
+    o3.metric("Open questions", outstanding["open_questions"])
+    o4.metric("Suggested entities", outstanding["suggested_entities"])
+    if meta.get("error"):
+        st.warning(meta["error"])
+    st.caption(
+        f"Start mode: `{project.get('start_mode') or 'problem'}` · "
+        f"Analysis: `{meta.get('source') or 'not run'}` · "
+        f"Model: `{meta.get('model') or '—'}`"
+    )
+
+    (
+        tab_input,
+        tab_assess,
+        tab_discover,
+        tab_domains,
+        tab_review,
+        tab_generate,
+    ) = st.tabs(
+        [
+            "Input & documents",
+            "AI assessment",
+            "Discovery chat",
+            "Domains & entities",
+            "Business model review",
+            "Generate & validate",
+        ]
+    )
+
+    with tab_input:
+        st.subheader("Project input")
+        st.caption("Edit anytime. Adding documents does not erase previous answers.")
+        name = st.text_input("Project name", value=project["project"].get("name") or "")
+        _field_help("project_name", widget_key="live_help_name")
+        area = st.text_input(
+            "Business area",
+            value=project["project"].get("businessDomain") or "",
+        )
+        _field_help("business_area", widget_key="live_help_area")
+        problem = st.text_area(
+            "Business problem",
+            value=project["project"].get("businessProblem") or "",
+            height=140,
+        )
+        _field_help("business_problem", widget_key="live_help_problem")
+        outcome = st.text_input(
+            "What would you like to achieve?",
+            value=project["project"].get("expectedOutcome") or "",
+        )
+        _field_help("expected_outcome", widget_key="live_help_outcome")
+        context = st.text_area(
+            "Additional information",
+            value=project["project"].get("additionalContext") or "",
+            height=80,
+        )
+        _field_help("additional_context", widget_key="live_help_context")
+        if st.button("Save input changes"):
+            _persist_discovery(
+                disc.update_project_fields(
+                    project,
+                    name=name,
+                    business_domain=area,
+                    business_problem=problem,
+                    expected_outcome=outcome,
+                    additional_context=context,
+                )
+            )
+            st.rerun()
+
+        st.markdown("#### Supporting documents")
+        _render_template_downloads(key_prefix="live_tmpl")
+        if st.checkbox("Show upload guidance", value=False, key="live_upload_guide"):
+            _render_upload_guidance()
+        uploads = st.file_uploader(
+            "Add more documents",
+            type=["csv", "json", "xlsx", "xls", "txt", "md", "docx"],
+            accept_multiple_files=True,
+            key="live_doc_uploads",
+        )
+        if st.button("Attach uploads") and uploads:
+            project = _attach_uploaded_files(project, uploads)
+            _persist_discovery(project)
+            st.rerun()
+        docs = project.get("documents") or []
+        if docs:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "name": d.get("name"),
+                            "chars": d.get("extracted_chars"),
+                            "status": d.get("status"),
+                            "attached_at": d.get("attached_at"),
+                        }
+                        for d in docs
+                    ]
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
+        st.markdown("#### Upload checklist")
+        st.dataframe(
+            pd.DataFrame(disc.upload_checklist_view(project)),
+            use_container_width=True,
+            hide_index=True,
+        )
+        if st.checkbox("Show business glossary (simple language)", value=False, key="live_glossary"):
+            for key in (
+                "business_entity",
+                "attribute",
+                "relationship",
+                "business_rule",
+                "lifecycle",
+                "business_process",
+            ):
+                help_row = ddocs.FIELD_HELP[key]
+                st.markdown(f"**{key.replace('_', ' ').title()}** — {help_row['body']}")
+                st.caption(f"Example: {help_row['example']}")
+
+    with tab_assess:
+        st.subheader("AI input assessment & completeness")
+        use_ollama = st.checkbox("Use Ollama if available", value=True, key="assess_ollama")
+        if st.button("Analyse My Business Problem", type="primary", key="assess_run"):
+            with st.spinner("Assessing available and missing information…"):
+                analysis = disc.analyse_project(project, use_ollama=use_ollama)
+                project = disc.apply_analysis(project, analysis)
+                _persist_discovery(project)
+            st.success("Assessment updated — AI suggestions remain unconfirmed.")
+            st.rerun()
+
+        st.markdown("#### Input completeness dashboard")
+        dash = disc.completeness_dashboard(project)
+        st.dataframe(pd.DataFrame(dash), use_container_width=True, hide_index=True)
+        blockers = [r for r in dash if r.get("blocks_reliable_generation")]
+        if blockers:
+            st.warning(
+                "These items should be addressed before reliable ontology generation:\n"
+                + "\n".join(f"- {b['area']}: {b['detail']}" for b in blockers)
+            )
+        else:
+            st.caption(
+                "Optional gaps (rules, ownership, source systems) can remain open for later review."
+            )
+
+        if not analysed:
+            st.info("Run analysis to separate explicit facts, AI suggestions and missing information.")
+        else:
+            assess = project.get("inputAssessment") or disc.build_input_assessment(project)
+            st.markdown("#### A. Information explicitly provided")
+            for line in assess.get("explicit") or ["(none)"]:
+                st.markdown(f"- {line}")
+            st.markdown("#### B. AI-generated suggestions")
+            st.caption(disc.AI_DISCLAIMER)
+            for line in assess.get("suggested") or ["(none yet)"]:
+                st.markdown(f"- {line}")
+            st.markdown("#### C. Missing information")
+            for line in assess.get("missing") or ["(none flagged)"]:
+                st.markdown(f"- {line}")
+            st.markdown("#### D. Conflicting information")
+            for line in assess.get("conflicting") or ["(none detected)"]:
+                st.markdown(f"- {line}")
+            st.markdown("#### E. Unknown information")
+            for line in assess.get("unknown") or ["(none marked unknown)"]:
+                st.markdown(f"- {line}")
+
+            st.markdown("#### Dynamic guidance — what AI discovered")
+            st.markdown("**Business problem understood**")
+            st.write(project["project"].get("businessProblem") or "—")
+            st.markdown("**Potential business capabilities**")
+            for cap in project.get("capabilities") or []:
+                if cap.get("status") != disc.STATUS_REJECTED:
+                    st.markdown(f"- {cap.get('name')} — {cap.get('definition') or ''}")
+            st.markdown("**Potential business entities**")
+            for ent in project.get("entities") or []:
+                if ent.get("status") != disc.STATUS_REJECTED:
+                    st.markdown(
+                        f"- {_discovery_status_badge(ent.get('status'))} **{ent.get('name')}** — "
+                        f"{ent.get('definition') or ''}"
+                    )
+            st.markdown("**Information still required**")
+            for q in disc.next_open_questions(project, limit=8):
+                st.markdown(f"- {q.get('question')}")
+            st.info(
+                "These are initial AI suggestions based on your description. Please review them. "
+                "You can accept, edit or reject them. The application will use your feedback "
+                "to improve the business model."
+            )
+
+            st.markdown("#### Smart input suggestions (from your problem text)")
+            for block in project.get("collectionSuggestions") or []:
+                st.markdown(f"**{block.get('theme')}**")
+                for q in block.get("questions") or []:
+                    st.markdown(f"- {q}")
+
+            gaps = project.get("gapAnalysis") or []
+            if gaps:
+                st.markdown("#### Gap analysis table")
+                st.dataframe(pd.DataFrame(gaps), use_container_width=True, hide_index=True)
+
+    with tab_discover:
+        st.subheader("Guided discovery questions")
+        st.caption(
+            "A few questions at a time. You can answer, pick a suggestion, say you don't know, "
+            "or skip. Unknown answers stay open and do not block progress."
+        )
+
+        with st.expander("Conversation", expanded=True):
+            for turn in project.get("conversation") or []:
+                role = turn.get("role") or "assistant"
+                label = "You" if role == "user" else "AI Business Analyst"
+                st.markdown(f"**{label}:** {turn.get('text')}")
+
+        questions = disc.next_open_questions(project, limit=3)
+        if not questions:
+            st.success("No open discovery questions right now. Review domains/entities or add a note.")
+        for q in questions:
+            st.markdown("---")
+            st.markdown(
+                f"{_discovery_status_badge(q.get('status'))} **{q.get('priority')}** · "
+                f"{'Mandatory' if q.get('mandatory') else 'Optional'} · "
+                f"Concept: `{q.get('concept')}`"
+            )
+            st.write(q.get("question"))
+            st.caption(f"Why it matters: {q.get('why')}")
+            example = q.get("example") or (
+                "Example: Yes — VIN is used as the unique identifier across plants and retailers."
+                if "vin" in (q.get("question") or "").lower()
+                else "Example: describe the business practice in one or two sentences."
+            )
+            st.caption(f"Example answer: {example}")
+            suggestions = q.get("suggested_answers") or []
+            chosen = ""
+            if suggestions:
+                chosen = st.selectbox(
+                    "Or select a suggested answer",
+                    options=[""] + suggestions,
+                    key=f"sug_{q.get('id')}",
+                    format_func=lambda x: x or "— write my own below —",
+                )
+            ans = st.text_area(
+                "Your answer (or different answer)",
+                key=f"ans_{q.get('id')}",
+                height=80,
+            )
+            b1, b2, b3 = st.columns(3)
+            with b1:
+                if st.button("Submit answer", key=f"sub_{q.get('id')}"):
+                    project = disc.answer_question(
+                        project, q["id"], answer=(ans or "").strip() or chosen
+                    )
+                    project = disc.refresh_gap_analysis(project)
+                    project["inputAssessment"] = disc.build_input_assessment(project)
+                    _persist_discovery(project)
+                    st.rerun()
+            with b2:
+                if st.button("I don't know", key=f"unk_{q.get('id')}"):
+                    project = disc.answer_question(project, q["id"], mark_unknown=True)
+                    project["inputAssessment"] = disc.build_input_assessment(project)
+                    _persist_discovery(project)
+                    st.rerun()
+            with b3:
+                if st.button("Skip for now", key=f"skip_{q.get('id')}"):
+                    project = disc.answer_question(project, q["id"], skip=True)
+                    _persist_discovery(project)
+                    st.rerun()
+
+        st.markdown("#### Add information")
+        note = st.text_input(
+            "Additional note (e.g. “Yes, but we also need Market”)",
+            key="disc_user_note",
+        )
+        if st.button("Add to discovery") and note.strip():
+            project = disc.add_user_note(project, note)
+            project["inputAssessment"] = disc.build_input_assessment(project)
+            _persist_discovery(project)
+            st.rerun()
+
+        if st.button("Refresh gap analysis"):
+            project = disc.refresh_gap_analysis(project)
+            project["inputAssessment"] = disc.build_input_assessment(project)
+            _persist_discovery(project)
+            st.rerun()
+
+    with tab_domains:
+        st.subheader("Stage 5 — Domains & entities")
+        st.caption("Domains reflect capabilities and ownership — not applications or databases.")
+
+        left, right = st.columns(2)
+        with left:
+            st.markdown("### Domains")
+            for dom in project.get("domains") or []:
+                if dom.get("status") == disc.STATUS_REJECTED:
+                    continue
+                st.markdown(
+                    f"**{dom.get('name')}** · {_discovery_status_badge(dom.get('status'))}"
+                )
+                st.write(dom.get("definition") or "")
+                if dom.get("rationale"):
+                    st.caption(f"Why separate: {dom.get('rationale')}")
+                if dom.get("ownership"):
+                    st.caption(f"Ownership: {dom.get('ownership')}")
+                subs = dom.get("subdomains") or []
+                if subs:
+                    st.write(
+                        "Sub-domains: "
+                        + ", ".join(
+                            f"{s.get('name')} ({s.get('status')})"
+                            if isinstance(s, dict)
+                            else str(s)
+                            for s in subs
+                        )
+                    )
+                _render_item_actions(project, "domain", dom, "dom")
+                rename_to = st.text_input(
+                    "Rename domain",
+                    value="",
+                    key=f"rename_{dom.get('id')}",
+                    placeholder="New name",
+                )
+                if rename_to.strip() and st.button("Apply rename", key=f"rn_{dom.get('id')}"):
+                    _persist_discovery(disc.rename_domain(project, dom["id"], rename_to.strip()))
+                    st.rerun()
+
+            # Merge UI
+            active_domains = [
+                d for d in project.get("domains") or [] if d.get("status") != disc.STATUS_REJECTED
+            ]
+            if len(active_domains) >= 2:
+                st.markdown("#### Merge domains")
+                keep = st.selectbox(
+                    "Keep",
+                    active_domains,
+                    format_func=lambda d: d.get("name"),
+                    key="merge_keep",
+                )
+                drop = st.selectbox(
+                    "Merge into keep (reject)",
+                    [d for d in active_domains if d.get("id") != keep.get("id")],
+                    format_func=lambda d: d.get("name"),
+                    key="merge_drop",
+                )
+                if st.button("Merge"):
+                    _persist_discovery(disc.merge_domains(project, keep["id"], drop["id"]))
+                    st.rerun()
+
+        with right:
+            st.markdown("### Entities")
+            for ent in project.get("entities") or []:
+                if ent.get("status") == disc.STATUS_REJECTED:
+                    continue
+                st.markdown(
+                    f"**{ent.get('name')}** · {_discovery_status_badge(ent.get('status'))} · "
+                    f"Domain: `{ent.get('domain') or '—'}`"
+                )
+                st.write(ent.get("definition") or "")
+                attrs = ent.get("attributes") or []
+                if attrs:
+                    st.dataframe(pd.DataFrame(attrs), use_container_width=True, hide_index=True)
+                _render_item_actions(project, "entity", ent, "ent")
+                domain_names = [
+                    d.get("name")
+                    for d in project.get("domains") or []
+                    if d.get("status") != disc.STATUS_REJECTED
+                ]
+                if domain_names:
+                    move_to = st.selectbox(
+                        "Move to domain",
+                        [""] + domain_names,
+                        key=f"move_{ent.get('id')}",
+                    )
+                    if move_to and st.button("Move", key=f"mvbtn_{ent.get('id')}"):
+                        _persist_discovery(disc.move_entity_domain(project, ent["id"], move_to))
+                        st.rerun()
+
+            st.markdown("### Relationships")
+            for rel in project.get("relationships") or []:
+                if rel.get("status") == disc.STATUS_REJECTED:
+                    continue
+                st.markdown(
+                    f"**{rel.get('source')}** —*{rel.get('relationship')}*→ **{rel.get('target')}** · "
+                    f"{_discovery_status_badge(rel.get('status'))} · "
+                    f"card: `{rel.get('cardinality') or '?'}`"
+                )
+                st.caption(rel.get("definition") or "")
+                _render_item_actions(project, "relationship", rel, "rel")
+
+    with tab_review:
+        st.subheader("Stage 6 — Business model review")
+        summary = disc.review_summary(project)
+        st.markdown("#### A. Business overview")
+        st.json(
+            {
+                "problem": (summary["project"] or {}).get("businessProblem"),
+                "objectives": [
+                    {"name": o.get("name"), "status": o.get("status")}
+                    for o in summary["objectives"]
+                ],
+                "capabilities": [
+                    {"name": c.get("name"), "status": c.get("status")}
+                    for c in summary["capabilities"]
+                ],
+                "expected_outcome": (summary["project"] or {}).get("expectedOutcome"),
+            }
+        )
+        st.markdown("#### B–F. Domains, entities, relationships, lifecycle, rules")
+        st.write(
+            f"Status counts — domains: {summary['status_counts']['domains']} · "
+            f"entities: {summary['status_counts']['entities']} · "
+            f"relationships: {summary['status_counts']['relationships']}"
+        )
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "entity": e.get("name"),
+                        "definition": e.get("definition"),
+                        "domain": e.get("domain"),
+                        "status": e.get("status"),
+                        "attrs": len(e.get("attributes") or []),
+                    }
+                    for e in summary["entities"]
+                    if e.get("status") != disc.STATUS_REJECTED
+                ]
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.markdown("#### G. Open questions & assumptions")
+        for q in summary["openQuestions"]:
+            st.markdown(f"- 🔵 {q.get('question')} _(priority {q.get('priority')})_")
+        for a in summary["assumptions"]:
+            if a.get("status") != disc.STATUS_REJECTED:
+                st.markdown(
+                    f"- {_discovery_status_badge(a.get('status'))} Assumption: **{a.get('name')}** — "
+                    f"{a.get('definition')}"
+                )
+        st.info(
+            f"Outstanding: {summary['outstanding']['open_questions']} open questions, "
+            f"{summary['outstanding']['suggested_entities']} suggested entities, "
+            f"{summary['outstanding']['suggested_domains']} suggested domains. "
+            "No completion percentage — resolve outstanding items explicitly."
+        )
+
+        st.markdown("#### Stage 7 — Intermediate JSON")
+        model = disc.intermediate_business_model(project)
+        schema = disc.validate_draft_schema(project)
+        if schema["ok"]:
+            st.success("Draft JSON schema OK")
+        else:
+            st.error("Schema issues: " + "; ".join(schema["errors"]))
+        st.json(model)
+        st.download_button(
+            "Download intermediate business model JSON",
+            data=json.dumps(model, indent=2),
+            file_name=f"{project['id']}_business_model.json",
+            mime="application/json",
+        )
+
+    with tab_generate:
+        st.subheader("Stages 8–10 — Validate, generate OWL, version")
+        if st.button("Run business-model validation"):
+            report = disc.validate_business_model(project)
+            project = copy_discovery_project(project)
+            project["validation_report"] = report
+            _persist_discovery(project)
+            st.rerun()
+
+        report = project.get("validation_report")
+        if report:
+            st.markdown("#### Validation report")
+            st.write(report.get("note"))
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Technical errors", len(report.get("technical_errors") or []))
+            c2.metric("Business warnings", len(report.get("business_warnings") or []))
+            c3.metric("Unresolved questions", len(report.get("unresolved_questions") or []))
+            if report.get("technical_errors"):
+                st.error("\n".join(f"• {e}" for e in report["technical_errors"]))
+            if report.get("business_warnings"):
+                st.warning("\n".join(f"• {w}" for w in report["business_warnings"]))
+            if report.get("unresolved_questions"):
+                st.info("Open questions:\n" + "\n".join(f"• {q}" for q in report["unresolved_questions"]))
+            if report.get("ok_technical") and not report.get("ok_for_publish"):
+                st.caption(
+                    "Technical checks can pass while business review is still incomplete — "
+                    "do not treat this as automatic approval."
+                )
+
+        only_confirmed = st.checkbox("Commit only confirmed concepts", value=True)
+        st.caption(
+            "Confirm entities (and attributes you need) in Domains & entities before generating OWL."
+        )
+        if st.button("Generate ontology (RDF/OWL)", type="primary"):
+            try:
+                project = disc.commit_to_ontology(project, only_confirmed=only_confirmed)
+                _persist_discovery(project)
+                st.success(
+                    f"Wrote `{project.get('committed_ontology_path')}`. "
+                    "Inspect in Ontology Studio (load that Turtle if needed)."
+                )
+                st.rerun()
+            except ValueError as err:
+                st.error(str(err))
+
+        if project.get("committed_ontology_path"):
+            st.write(f"Committed file: `{project['committed_ontology_path']}`")
+            try:
+                ttl = Path(project["committed_ontology_path"]).read_text(encoding="utf-8")
+                st.download_button(
+                    "Download generated Turtle",
+                    data=ttl,
+                    file_name=Path(project["committed_ontology_path"]).name,
+                    mime="text/turtle",
+                )
+            except OSError:
+                pass
+            if st.button("Mark published"):
+                try:
+                    _persist_discovery(disc.publish_project(project))
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
+
+        st.markdown("#### Version management")
+        reason = st.text_input("Reason for new version", value="Business model changed")
+        if st.button("Create new draft version"):
+            _persist_discovery(disc.bump_version(project, reason))
+            st.rerun()
+        if project.get("versions"):
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "version": v.get("version"),
+                            "at": v.get("at"),
+                            "reason": v.get("reason"),
+                            "status": v.get("lifecycle_status"),
+                        }
+                        for v in project["versions"]
+                    ]
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
+        if project.get("changeHistory"):
+            with st.expander("Change history"):
+                st.json(project["changeHistory"][-30:])
+
+
+def copy_discovery_project(project: dict) -> dict:
+    return json.loads(json.dumps(project))
+
+
+# ---------------------------------------------------------------------------
 # Navigation
 # ---------------------------------------------------------------------------
 
@@ -1329,6 +2270,7 @@ def main():
         "Navigate",
         [
             "Dashboard",
+            "AI Business Discovery",
             "Ontology Studio",
             "Data Sources",
             "Semantic Mapping",
@@ -1341,10 +2283,12 @@ def main():
     )
 
     st.sidebar.markdown("---")
-    st.sidebar.caption(f"v{APP_VERSION} · Automotive Battery EOL demo")
+    st.sidebar.caption(f"v{APP_VERSION} · Automotive ontology demo")
 
     if page == "Dashboard":
         page_dashboard()
+    elif page == "AI Business Discovery":
+        page_ai_business_discovery()
     elif page == "Ontology Studio":
         page_ontology_studio()
     elif page == "Data Sources":

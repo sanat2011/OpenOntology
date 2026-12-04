@@ -13,3 +13,5 @@ pyshacl==0.29.0
 openpyxl==3.1.5
 # HTTP client for Ollama (Milestone 7) and Oxigraph REST
 requests==2.32.3
+# Dev / CI
+pytest==9.2.0

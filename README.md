@@ -14,6 +14,7 @@ Demo domain: **Automotive Battery End-of-Life (EOL)**.
 - **SPARQL Query** — query editor with starter examples
 - **Data Governance** — SHACL validation + provenance view
 - **AI Knowledge Assistant** — natural-language Q&A grounded in SPARQL (optional Ollama)
+- **AI Business Discovery** — guided start (documents or problem-only), sample templates, input assessment, completeness dashboard, conversational discovery → JSON → OWL via existing engine
 
 ## Quick start (local)
 
@@ -66,9 +67,13 @@ mappings.py            Semantic mappings
 graph_builder.py       RDF generation + Oxigraph
 governance.py          SHACL + provenance
 ai_assistant.py        SPARQL-grounded Q&A
-data/                  Samples, ontology, mappings, graphs, SHACL
-docs/                  Architecture notes
+discovery.py           AI Business Discovery (draft JSON → OWL)
+data/                  Samples, ontology, mappings, graphs, SHACL, discovery
+docs/                  Architecture + discovery notes
+tests/                 Discovery and regression tests
 ```
+
+Discovery notes: [docs/DISCOVERY_AGENT.md](docs/DISCOVERY_AGENT.md).
 
 ## Licence notes
 

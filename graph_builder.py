@@ -49,12 +49,21 @@ def ensure_graph_dirs() -> None:
 
 
 def get_store() -> ox.Store:
-    """Return the shared local Oxigraph store (created once)."""
+    """Return the shared local Oxigraph store (created once per process)."""
     global _STORE
     ensure_graph_dirs()
     with _STORE_LOCK:
         if _STORE is None:
-            _STORE = ox.Store(str(OXIGRAPH_DIR))
+            try:
+                _STORE = ox.Store(str(OXIGRAPH_DIR))
+            except OSError as err:
+                raise RuntimeError(
+                    "Oxigraph store is locked by another process "
+                    f"({OXIGRAPH_DIR}). Only one OpenOntology / Streamlit "
+                    "instance can use the local graph store at a time. "
+                    "Stop the other `streamlit run app.py` (often an older "
+                    "window on port 8501/8502) and refresh this page."
+                ) from err
         return _STORE
 
 

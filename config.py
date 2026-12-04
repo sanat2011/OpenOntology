@@ -20,6 +20,9 @@ LAST_RUN_FILE = GRAPHS_DIR / "last_run.json"
 LAST_VALIDATION_FILE = GRAPHS_DIR / "last_validation.json"
 SHACL_DIR = DATA_DIR / "shacl"
 SHACL_FILE = SHACL_DIR / "automotive_eol_shapes.ttl"
+DISCOVERY_DIR = DATA_DIR / "discovery"
+TEMPLATES_DIR = DATA_DIR / "templates"
+DISCOVERY_UPLOAD_DIR = DATA_DIR / "discovery_uploads"
 
 # Default ontology file used by Ontology Studio
 ONTOLOGY_FILE = ONTOLOGY_DIR / "automotive_eol.ttl"
@@ -37,5 +40,5 @@ OLLAMA_MODEL = "qwen2.5:7b"
 
 # App metadata
 APP_NAME = "OpenOntology"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.2.0"
 APP_TAGLINE = "Enterprise Ontology & Knowledge Graph"

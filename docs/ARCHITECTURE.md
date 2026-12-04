@@ -1,17 +1,33 @@
-# OpenOntology — Architecture (Milestone 7)
+# OpenOntology — Architecture
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Streamlit: … Governance │ AI Knowledge Assistant                         │
-└───────────────┬───────────────────────────┬──────────────────────────────┘
-                │                           │
-                ▼                           ▼
-         governance.py                 ai_assistant.py
-         (SHACL / prov)                 │
-                                        ├─ intent → SPARQL
-                                        ├─ Oxigraph results
-                                        └─ optional Ollama rephrase
-                                               (facts only)
+│ Streamlit: Discovery │ Studio │ Sources │ Mapping │ Graph │ … │ AI QA   │
+└───────┬───────────────────────────────┬─────────────────────┬────────────┘
+        │                               │                     │
+        ▼                               ▼                     ▼
+  discovery.py                   graph_engine.py        ai_assistant.py
+  draft JSON → OWL               RDFLib schema          SPARQL + optional
+  (Ollama / heuristic)           graph_builder.py       Ollama rephrase
+                                 governance.py (SHACL)
+```
+
+## Business Discovery path
+
+```text
+Business problem
+   │
+   ▼
+AI analysis (suggested only) ──► gap questions (few at a time)
+   │
+   ▼
+User accept / edit / reject / answer / unknown / skip
+   │
+   ▼
+Intermediate business JSON (validated) ──► review screen
+   │
+   ▼
+Confirmed concepts → graph_engine OWL/Turtle + version history
 ```
 
 ## Grounded QA path
@@ -29,6 +45,7 @@ SPARQL on Oxigraph  ──► rows + entities + relationships
    └─ optional Ollama rephrase(rows)  [never invent facts]
 ```
 
-## Design rule
+## Design rules
 
-The LLM is a **narrator**, not a **source of truth**. The Knowledge Graph is the source of truth.
+- Knowledge Graph Assistant: LLM is a **narrator**, not a **source of truth**.
+- Business Discovery: LLM suggestions are **unconfirmed** until the user accepts; OWL is written only on explicit commit via the existing ontology engine.
